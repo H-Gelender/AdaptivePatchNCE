@@ -1,0 +1,25 @@
+# Données
+data_dir: data/processed
+he_subdir: HE
+ihc_subdir: IHC
+batch_size: 4
+num_workers: 4
+
+# Entraînement & optimisation
+isTrain: true
+gpu_ids: [0] # [] pour CPU
+n_epochs: 100
+n_epochs_decay: 100
+epoch_count: 1
+lr: 0.002
+beta1: 0.5
+lr_policy: linear
+
+# Checkpoints
+name: bci_cyclegan
+checkpoints_dir: checkpoints
+save_epoch_freq: 5
+continue_train: false
+load_iter: 0
+epoch: latest
+verbose: false

@@ -1,0 +1,21 @@
+# Architecture
+input_nc: 3
+output_nc: 3
+ngf: 64
+ndf: 64
+netG: resnet_9blocks
+netD: basic
+n_layers_D: 3
+norm: instance
+no_dropout: true
+init_type: normal
+init_gain: 0.02
+preprocess: "none"
+
+# CycleGAN spécifique
+direction: AtoB # A = HE, B = IHC
+gan_mode: lsgan
+pool_size: 50
+lambda_A: 10.0
+lambda_B: 10.0
+lambda_identity: 0.5

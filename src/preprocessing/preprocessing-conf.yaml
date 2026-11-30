@@ -1,0 +1,10 @@
+paths:
+  raw_dir: data/BCI_dataset
+  output_dir: data/processed
+  he_subdir: HE
+  ihc_subdir: IHC
+  splits: ["train", "test"]
+
+tile:
+  tile_size: 512 # 1024x1024 with stride 512 -> 4 tiles per image
+  stride: 512
