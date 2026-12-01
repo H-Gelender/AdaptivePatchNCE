@@ -1,60 +1,23 @@
 # AdaptivePatchNCE
 
-Projet de traduction d'images histologiques HE vers IHC avec CycleGAN. Le modèle apprend également la traduction IHC vers HE et propose une loss expérimentale sur les distributions d'embeddings des discriminateurs.
+Projet de traduction d'images histologiques HE vers IHC avec CycleGAN et une loss expérimentale sur les distributions d'activations des discriminateurs.
 
-## Installation
+## Installation et données
 
-Le projet utilise Python 3.11 ou supérieur et [uv](https://docs.astral.sh/uv/).
+Le projet utilise Python 3.11 ou supérieur et [uv](https://docs.astral.sh/uv/). Installer les dépendances avec `uv sync`, puis placer les images PNG appariées sous `data/BCI_dataset/{HE,IHC}/{train,test}/`. Les images d'une paire doivent porter le même nom. `make preprocess` découpe les images en tuiles dans `data/processed/` ; les paramètres sont dans [preprocessing-conf.yaml](src/preprocessing/preprocessing-conf.yaml).
 
-```bash
-uv sync
-```
-
-## Données
-
-Par défaut, placer les images PNG appariées dans l'arborescence suivante. Les images HE et IHC d'une même paire doivent porter le même nom.
-
-```text
-data/BCI_dataset/
-├── HE/
-│   ├── train/
-│   └── test/
-└── IHC/
-    ├── train/
-    └── test/
-```
-
-Le prétraitement découpe les images en tuiles de 512 × 512 pixels dans `data/processed/`. Les chemins, les splits et la taille des tuiles sont configurables dans [preprocessing-conf.yaml](src/preprocessing/preprocessing-conf.yaml).
-
-## Utilisation
-
-Exécuter les commandes depuis la racine du dépôt.
+## Entraînement
 
 ```bash
-make preprocess  # Créer les tuiles
-make vis         # Visualiser une paire et ses tuiles
-make test        # Entraîner et valider sur un batch pendant une époque
-make train       # Lancer l'entraînement
+make preprocess
+make test       # Un batch d'entraînement et un batch de validation
+make train
 ```
 
-`make all` exécute successivement le prétraitement, le test rapide et l'entraînement. Le test rapide utilise le même nom d'expérience que l'entraînement et écrit dans les mêmes dossiers de résultats et de checkpoints.
+L'entraînement utilise `lightning.Trainer` et deux optimiseurs manuels pour les générateurs et les discriminateurs. La validation est constituée à partir du split `train` : les tuiles issues d'une même image source restent dans le même ensemble. Le split `test` reste disponible pour une évaluation indépendante, qui n'est pas encore automatisée. La fraction de validation, la graine et la limite de tuiles sont configurables dans [training_config.yaml](src/training/training_config.yaml). Les comparaisons supposent des données et une configuration identiques ; le regroupement utilise le suffixe `_tile_ligne_colonne` produit par le prétraitement.
 
-L'entraînement utilise au maximum 1 000 tuiles sélectionnées aléatoirement pour chacun des ensembles d'entraînement et de validation. Le split `test` sert à la validation, à l'arrêt anticipé et à la sélection du meilleur checkpoint. Les paramètres d'entraînement figurent dans [training_config.yaml](src/training/training_config.yaml).
+Les sorties de chaque lancement sont placées dans un dossier `outputs/<nom>/version_<n>/` : métriques moyennées par époque dans `metrics.csv` et exemples de validation dans `samples/`. Le smoke test utilise le mode rapide de Lightning et ne sauvegarde pas de checkpoint. Le meilleur checkpoint selon le SSIM et le dernier checkpoint sont enregistrés dans `checkpoints/<nom>/version_<n>/`. Pour reprendre un entraînement, renseigner `resume_from` avec le chemin d'un fichier `.ckpt` : Lightning restaure les réseaux, les optimiseurs, les schedulers et l'état des callbacks. Les anciennes sauvegardes séparées `.pth` ne sont pas directement compatibles. La reprise ne restaure pas l'historique du pool d'images générées.
 
-## Modèle et résultats
+## Modèle
 
-La configuration actuelle utilise des générateurs ResNet à 6 blocs, des discriminateurs PatchGAN et une loss adversariale LSGAN. Dans [model_config.yaml](src/model/model_config.yaml), `lambda_embedding: 1.0` active la loss d'embeddings. Utiliser `0.0` pour retrouver le CycleGAN de référence.
-
-Pour le nom d'expérience par défaut `bci_cyclegan`, les fichiers produits comprennent :
-
-- `outputs/bci_cyclegan/history.csv` pour les losses et les métriques PSNR et SSIM.
-- `outputs/bci_cyclegan/samples/` pour les images HE, IHC générées et cibles du premier batch de validation.
-- `outputs/bci_cyclegan/embeddings/` pour les distributions d'activations du premier batch lorsque la loss d'embeddings est active.
-- `outputs/bci_cyclegan/curves.png` pour les courbes d'entraînement, enregistrées toutes les 10 époques ou à l'arrêt anticipé.
-- `checkpoints/bci_cyclegan/` pour les poids des réseaux.
-
-Les nouveaux entraînements ajoutent des lignes à l'historique existant et peuvent remplacer les images et les checkpoints de même nom. Le nom de l'expérience et la fréquence de sauvegarde sont configurables dans le fichier d'entraînement.
-
-La classe de base hérite de `LightningModule` et utilise le résumé de modèle de Lightning. La boucle CycleGAN actuelle utilise son propre entraînement.
-
-Les premiers essais ont atteint un meilleur SSIM de validation de 0,5749 pour la référence et de 0,4896 avec la loss d'embeddings. Les sous-ensembles de validation ont été tirés aléatoirement. Les résultats et les limites de cette comparaison sont détaillés dans [l'ADR 001](doc/adr-001-cyclegan-embedding-loss.md).
+La configuration dans [model_config.yaml](src/model/model_config.yaml) utilise des générateurs ResNet à six blocs, des discriminateurs PatchGAN et une loss adversariale LSGAN. `lambda_embedding: 1.0` active la loss d'embeddings ; `0.0` la désactive. Les résultats des expériences précédentes et leurs limites sont documentés dans [l'ADR 001](doc/adr-001-cyclegan-embedding-loss.md). Ils ont été obtenus avec l'ancienne séparation des données et ne sont donc pas directement comparables aux nouveaux entraînements.

@@ -1,25 +1,25 @@
-# Données
+# Données : validation séparée par image source, le split test reste indépendant.
 data_dir: data/processed
 he_subdir: HE
 ihc_subdir: IHC
 batch_size: 4
 num_workers: 4
+sample_limit: 1000  # null pour utiliser toutes les tuiles
+val_fraction: 0.2
+seed: 42
 
-# Entraînement & optimisation
-isTrain: true
-gpu_ids: [0] # [] pour CPU
+# Entraînement
+accelerator: auto  # auto, cpu ou gpu
 n_epochs: 100
 n_epochs_decay: 100
 epoch_count: 1
 lr: 0.002
 beta1: 0.5
 lr_policy: linear
+patience: 15
+min_delta: 0.0001
 
-# Checkpoints
+# Checkpoints Lightning complets
 name: bci_cyclegan
 checkpoints_dir: checkpoints
-save_epoch_freq: 5
-continue_train: false
-load_iter: 0
-epoch: latest
-verbose: false
+resume_from: null  # chemin vers un fichier .ckpt pour reprendre
