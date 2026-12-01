@@ -19,3 +19,6 @@ pool_size: 50
 lambda_A: 10.0
 lambda_B: 10.0
 lambda_identity: 0.0
+
+# Poids de la loss sur les distributions d'embeddings
+lambda_embedding: 1.0

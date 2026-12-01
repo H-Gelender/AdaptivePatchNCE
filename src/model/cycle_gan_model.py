@@ -16,6 +16,7 @@ class CycleGANModel(BaseModel):
         if is_train:
             parser.add_argument("--lambda_A", type=float, default=10.0, help="weight for cycle loss (A -> B -> A)")
             parser.add_argument("--lambda_B", type=float, default=10.0, help="weight for cycle loss (B -> A -> B)")
+            parser.add_argument("--lambda_embedding", type=float, default=0.0, help="weight for embedding distribution loss")
             parser.add_argument(
                 "--lambda_identity",
                 type=float,
@@ -28,6 +29,12 @@ class CycleGANModel(BaseModel):
     def __init__(self, opt):
         super().__init__(opt)
         self.loss_names = ["D_A", "G_A", "cycle_A", "idt_A", "D_B", "G_B", "cycle_B", "idt_B"]
+        self.lambda_embedding = getattr(opt, "lambda_embedding", 0.0)
+        if self.isTrain and self.lambda_embedding:
+            self.loss_names += ["embedding_A", "embedding_B"]
+        self.lambda_embedding = getattr(opt, "lambda_embedding", 0.0)
+        if self.isTrain and self.lambda_embedding:
+            self.loss_names += ["embedding_A", "embedding_B"]
         visual_names_A = ["real_A", "fake_B", "rec_A"]
         visual_names_B = ["real_B", "fake_A", "rec_B"]
         if self.isTrain and self.opt.lambda_identity > 0.0:
@@ -54,6 +61,8 @@ class CycleGANModel(BaseModel):
             self.criterionGAN = networks.GANLoss(opt.gan_mode).to(self.device)
             self.criterionCycle = torch.nn.L1Loss()
             self.criterionIdt = torch.nn.L1Loss()
+            self.criterionEmbedding = networks.EmbeddingDistributionLoss()
+            self.criterionEmbedding = networks.EmbeddingDistributionLoss()
             adam_args = dict(lr=opt.lr, betas=(opt.beta1, 0.999))
             self.optimizer_G = torch.optim.Adam(
                 itertools.chain(self.netG_A.parameters(), self.netG_B.parameters()), **adam_args
@@ -61,7 +70,7 @@ class CycleGANModel(BaseModel):
             self.optimizer_D = torch.optim.Adam(
                 itertools.chain(self.netD_A.parameters(), self.netD_B.parameters()), **adam_args
             )
-            self.optimizers.extend((self.optimizer_G, self.optimizer_D))
+            self.legacy_optimizers.extend((self.optimizer_G, self.optimizer_D))
 
     def set_input(self, input):
         source, target = ("A", "B") if self.opt.direction == "AtoB" else ("B", "A")
@@ -115,11 +124,25 @@ class CycleGANModel(BaseModel):
             self.loss_idt_A = 0
             self.loss_idt_B = 0
 
-        self.loss_G_A = self.criterionGAN(self.netD_A(self.fake_B), True)
-        self.loss_G_B = self.criterionGAN(self.netD_B(self.fake_A), True)
+        if self.lambda_embedding:
+            pred_B, fake_features_B = self.netD_A(self.fake_B, return_features=True)
+            pred_A, fake_features_A = self.netD_B(self.fake_A, return_features=True)
+            with torch.no_grad():
+                _, real_features_B = self.netD_A(self.real_B, return_features=True)
+                _, real_features_A = self.netD_B(self.real_A, return_features=True)
+            self.loss_embedding_A = self.criterionEmbedding(fake_features_B, real_features_B)
+            self.loss_embedding_B = self.criterionEmbedding(fake_features_A, real_features_A)
+        else:
+            pred_B = self.netD_A(self.fake_B)
+            pred_A = self.netD_B(self.fake_A)
+
+        self.loss_G_A = self.criterionGAN(pred_B, True)
+        self.loss_G_B = self.criterionGAN(pred_A, True)
         self.loss_cycle_A = self.criterionCycle(self.rec_A, self.real_A) * lambda_A
         self.loss_cycle_B = self.criterionCycle(self.rec_B, self.real_B) * lambda_B
         self.loss_G = self.loss_G_A + self.loss_G_B + self.loss_cycle_A + self.loss_cycle_B + self.loss_idt_A + self.loss_idt_B
+        if self.lambda_embedding:
+            self.loss_G += self.lambda_embedding * (self.loss_embedding_A + self.loss_embedding_B)
         self.loss_G.backward()
 
     def optimize_parameters(self):

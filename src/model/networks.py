@@ -133,6 +133,20 @@ class GANLoss(nn.Module):
         return self.loss(prediction, target)
 
 
+class EmbeddingDistributionLoss(nn.Module):
+    """Match per-image, per-channel means and standard deviations."""
+
+    def forward(self, generated, target):
+        dimensions = tuple(range(2, generated.ndim))
+        generated_mean = generated.mean(dim=dimensions)
+        target_mean = target.mean(dim=dimensions)
+        generated_std = (generated.var(dim=dimensions, unbiased=False) + 1e-8).sqrt()
+        target_std = (target.var(dim=dimensions, unbiased=False) + 1e-8).sqrt()
+        return nn.functional.l1_loss(generated_mean, target_mean) + nn.functional.l1_loss(
+            generated_std, target_std
+        )
+
+
 def cal_gradient_penalty(netD, real_data, fake_data, device, type="mixed", constant=1.0, lambda_gp=10.0):
     """Gradient penalty from WGAN-GP (https://arxiv.org/abs/1704.00028)."""
     if lambda_gp > 0.0:
@@ -299,7 +313,10 @@ class NLayerDiscriminator(nn.Module):
         sequence += [nn.Conv2d(ndf * nf_mult, 1, kernel_size=kw, stride=1, padding=padw)]
         self.model = nn.Sequential(*sequence)
 
-    def forward(self, input):
+    def forward(self, input, return_features=False):
+        if return_features:
+            features = self.model[:-1](input)
+            return self.model[-1](features), features
         return self.model(input)
 
 
@@ -318,5 +335,8 @@ class PixelDiscriminator(nn.Module):
             nn.Conv2d(ndf * 2, 1, kernel_size=1, stride=1, padding=0, bias=use_bias),
         )
 
-    def forward(self, input):
+    def forward(self, input, return_features=False):
+        if return_features:
+            features = self.net[:-1](input)
+            return self.net[-1](features), features
         return self.net(input)

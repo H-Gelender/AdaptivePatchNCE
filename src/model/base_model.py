@@ -1,27 +1,29 @@
 import os
-from abc import ABC, abstractmethod
 from collections import OrderedDict
 from pathlib import Path
 
 import torch
 import torch.distributed as dist
+from lightning.pytorch import LightningModule
+from lightning.pytorch.utilities.model_summary import summarize
 from torch.nn.parallel import DistributedDataParallel
 
 from . import networks
 
 
-class BaseModel(ABC):
+class BaseModel(LightningModule):
     def __init__(self, opt):
+        super().__init__()
         self.opt = opt
         self.isTrain = opt.isTrain
         self.save_dir = Path(opt.checkpoints_dir) / opt.name
-        self.device = opt.device
+        self.to(opt.device)
         if opt.preprocess != "scale_width":
             torch.backends.cudnn.benchmark = True
         self.loss_names = []
         self.model_names = []
         self.visual_names = []
-        self.optimizers = []
+        self.legacy_optimizers = []
         self.image_paths = []
         self.metric = 0
 
@@ -29,15 +31,12 @@ class BaseModel(ABC):
     def modify_commandline_options(parser, is_train):
         return parser
 
-    @abstractmethod
     def set_input(self, input):
         pass
 
-    @abstractmethod
     def forward(self):
         pass
 
-    @abstractmethod
     def optimize_parameters(self):
         pass
 
@@ -46,7 +45,11 @@ class BaseModel(ABC):
             if isinstance(name, str):
                 yield name, getattr(self, f"net{name}")
 
-    def setup(self, opt):
+    def setup(self, stage=None):
+        # Lightning passes a stage string. The existing training loop passes its options.
+        if stage is None or isinstance(stage, str):
+            return
+        opt = stage
         for name, net in self._named_networks():
             net = networks.init_net(net, opt.init_type, opt.init_gain)
             if not self.isTrain or opt.continue_train:
@@ -67,17 +70,7 @@ class BaseModel(ABC):
 
         self.print_networks(opt.verbose)
         if self.isTrain:
-            self.schedulers = [networks.get_scheduler(optimizer, opt) for optimizer in self.optimizers]
-
-    def _set_training_mode(self, training):
-        for _, net in self._named_networks():
-            net.train(training)
-
-    def eval(self):
-        self._set_training_mode(False)
-
-    def train(self):
-        self._set_training_mode(True)
+            self.schedulers = [networks.get_scheduler(optimizer, opt) for optimizer in self.legacy_optimizers]
 
     @torch.no_grad()
     def test(self):
@@ -91,7 +84,7 @@ class BaseModel(ABC):
         return self.image_paths
 
     def update_learning_rate(self):
-        params = self.optimizers[0].param_groups[0]
+        params = self.legacy_optimizers[0].param_groups[0]
         old_lr = params["lr"]
         for scheduler in self.schedulers:
             if self.opt.lr_policy == "plateau":
@@ -152,13 +145,7 @@ class BaseModel(ABC):
             dist.barrier()
 
     def print_networks(self, verbose):
-        print("---------- Networks initialized -------------")
-        for name, net in self._named_networks():
-            num_params = sum(param.numel() for param in net.parameters())
-            if verbose:
-                print(net)
-            print(f"[Network {name}] Total number of parameters : {num_params / 1e6:.3f} M")
-        print("-----------------------------------------------")
+        print(summarize(self, max_depth=-1 if verbose else 1))
 
     def set_requires_grad(self, nets, requires_grad=False):
         if not isinstance(nets, list):

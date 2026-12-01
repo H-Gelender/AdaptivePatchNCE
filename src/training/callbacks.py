@@ -1,5 +1,7 @@
 import csv
 import math
+import os
+import tempfile
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -20,22 +22,19 @@ class EarlyStopping:
 
     def step(self, epoch: int, losses: dict[str, float], metrics: dict[str, float]) -> bool:
         if any(not math.isfinite(v) for v in losses.values()):
-            self.stop_epoch = epoch
-            self.stop_reason = "Crash de gradient (NaN/Inf)"
-            return True
+            reason = "Crash de gradient (NaN/Inf)"
+        else:
+            score = metrics[self.metric_name]
+            if score > self.best_score + self.min_delta:
+                self.best_score, self.best_epoch, self.counter = score, epoch, 0
+                return False
+            self.counter += 1
+            if self.counter < self.patience:
+                return False
+            reason = f"Early stopping ({self.metric_name} stagnant x{self.patience})"
 
-        score = metrics[self.metric_name]
-        if score > self.best_score + self.min_delta:
-            self.best_score = score
-            self.best_epoch = epoch
-            self.counter = 0
-            return False
-
-        self.counter += 1
-        if self.counter < self.patience:
-            return False
         self.stop_epoch = epoch
-        self.stop_reason = f"Early stopping ({self.metric_name} stagnant x{self.patience})"
+        self.stop_reason = reason
         return True
 
 
@@ -55,9 +54,12 @@ def plot_history(
     epochs = [int(r["epoch"]) for r in rows]
     fig, axes = plt.subplots(1, 3, figsize=(15, 4))
 
-    for key in ("G_A", "D_A", "G_B", "D_B", "cycle_A", "cycle_B"):
+    for key in ("G_A", "D_A", "G_B", "D_B", "cycle_A", "cycle_B", "embedding_A", "embedding_B"):
         if key in rows[0]:
-            axes[0].plot(epochs, [float(r[key]) for r in rows], label=key)
+            points = [(int(row["epoch"]), float(row[key])) for row in rows if row.get(key)]
+            if points:
+                x, y = zip(*points)
+                axes[0].plot(x, y, label=key)
     axes[0].set_title("Losses")
     axes[0].legend(fontsize=8)
 
@@ -94,19 +96,58 @@ def save_sample_images(
     save_image((grid + 1.0) / 2.0, out_path, nrow=min(4, real_a.size(0)))
 
 
+def plot_embedding_distributions(features: dict, out_path: Path) -> None:
+    """Compare activations des discriminateurs sur le premier lot de validation."""
+    fig, axes = plt.subplots(1, len(features), figsize=(6 * len(features), 4), squeeze=False)
+    for ax, (domain, (generated, target)) in zip(axes[0], features.items()):
+        distributions = []
+        for tensor in (generated, target):
+            values = tensor.detach().reshape(-1)
+            distributions.append(values[::max(1, values.numel() // 100_000)].cpu().numpy())
+        ax.hist(distributions, bins=60, density=True, histtype="step", label=("Généré", "Cible"))
+        ax.set(title=domain, xlabel="Activation", ylabel="Densité")
+        ax.legend()
+    fig.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
 class CSVLogger:
     def __init__(self, filepath: Path) -> None:
         self.filepath = filepath
         self.filepath.parent.mkdir(parents=True, exist_ok=True)
-        self._header_written = filepath.exists()
+        self.fieldnames = []
+        if filepath.exists():
+            with open(filepath, newline="") as f:
+                self.fieldnames = next(csv.reader(f), [])
 
     def log(self, row: dict) -> None:
+        new_fields = [key for key in row if key not in self.fieldnames]
+        if self.fieldnames and new_fields:
+            with open(self.filepath, newline="") as source:
+                rows = list(csv.DictReader(source))
+            self.fieldnames.extend(new_fields)
+            temporary_path = None
+            try:
+                with tempfile.NamedTemporaryFile(
+                    mode="w", newline="", dir=self.filepath.parent, delete=False
+                ) as temporary:
+                    temporary_path = temporary.name
+                    writer = csv.DictWriter(temporary, fieldnames=self.fieldnames)
+                    writer.writeheader()
+                    writer.writerows(rows)
+                os.replace(temporary_path, self.filepath)
+            finally:
+                if temporary_path and os.path.exists(temporary_path):
+                    os.unlink(temporary_path)
+        elif not self.fieldnames:
+            self.fieldnames = list(row)
+            with open(self.filepath, "w", newline="") as f:
+                csv.DictWriter(f, fieldnames=self.fieldnames).writeheader()
+
         with open(self.filepath, "a", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=row.keys())
-            if not self._header_written:
-                writer.writeheader()
-                self._header_written = True
-            writer.writerow(row)
+            csv.DictWriter(f, fieldnames=self.fieldnames).writerow(row)
 
 
 class BestCheckpoint:

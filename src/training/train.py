@@ -9,7 +9,10 @@ from torchvision import transforms
 from tqdm import tqdm
 
 from src.model.cycle_gan_model import CycleGANModel
-from src.training.callbacks import BestCheckpoint, CSVLogger, EarlyStopping, plot_history, save_sample_images
+from src.training.callbacks import (
+    BestCheckpoint, CSVLogger, EarlyStopping, plot_embedding_distributions,
+    plot_history, save_sample_images,
+)
 from src.training.metrics import ImageMetrics
 
 
@@ -51,17 +54,18 @@ def load_opt(model_cfg_path: Path, train_cfg_path: Path) -> SimpleNamespace:
 def build_dataloaders(
     opt: SimpleNamespace, sample_limit: int | None = None
 ) -> tuple[DataLoader, DataLoader]:
-    def loader(split: str, shuffle: bool) -> DataLoader:
+    loaders = []
+    for split, shuffle in (("train", True), ("test", False)):
         dataset = BCIDataset(Path(opt.data_dir), opt.he_subdir, opt.ihc_subdir, split)
-        if sample_limit is not None:
-            indices = torch.randperm(len(dataset))[:sample_limit].tolist()
-            dataset = Subset(dataset, indices)
-        return DataLoader(
-            dataset, batch_size=opt.batch_size, shuffle=shuffle,
-            num_workers=opt.num_workers, pin_memory=sample_limit is None and bool(opt.gpu_ids),
+        loader = DataLoader(
+            dataset, batch_size=opt.batch_size, shuffle=shuffle, num_workers=opt.num_workers,
+            pin_memory=bool(opt.gpu_ids),
         )
+        if sample_limit is not None:
+            loader = get_subset(loader, sample_limit, shuffle)
+        loaders.append(loader)
 
-    return loader("train", shuffle=True), loader("test", shuffle=False)
+    return tuple(loaders)
 
 
 def get_subset(loader: DataLoader, n_samples: int, shuffle: bool = False) -> DataLoader:
@@ -95,6 +99,18 @@ def validate(model: CycleGANModel, loader: DataLoader, metrics: ImageMetrics, sa
         metrics.update(model.fake_B, model.real_B)
         if i == 0:
             save_sample_images(model.real_A, model.fake_B, model.real_B, sample_path)
+            if model.lambda_embedding:
+                features = {}
+                for domain, discriminator, generated, target in (
+                    ("A → B", model.netD_A, model.fake_B, model.real_B),
+                    ("B → A", model.netD_B, model.fake_A, model.real_A),
+                ):
+                    _, generated_features = discriminator(generated, return_features=True)
+                    _, target_features = discriminator(target, return_features=True)
+                    features[domain] = (generated_features, target_features)
+                plot_embedding_distributions(
+                    features, sample_path.parent.parent / "embeddings" / sample_path.name
+                )
     model.train()
 
     scores = metrics.compute()
