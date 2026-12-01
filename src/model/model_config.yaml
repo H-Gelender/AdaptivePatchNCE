@@ -1,9 +1,9 @@
 # Architecture
 input_nc: 3
 output_nc: 3
-ngf: 64
-ndf: 64
-netG: resnet_9blocks
+ngf: 32
+ndf: 32
+netG: resnet_6blocks
 netD: basic
 n_layers_D: 3
 norm: instance
@@ -18,4 +18,4 @@ gan_mode: lsgan
 pool_size: 50
 lambda_A: 10.0
 lambda_B: 10.0
-lambda_identity: 0.5
+lambda_identity: 0.0

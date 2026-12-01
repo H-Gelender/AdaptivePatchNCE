@@ -12,8 +12,9 @@ class ImageMetrics:
         return ((tensor.detach() + 1.0) / 2.0).clamp(0.0, 1.0)
 
     def update(self, fake_b: torch.Tensor, real_b: torch.Tensor) -> None:
-        self.psnr.update(self._to_01(fake_b), self._to_01(real_b))
-        self.ssim.update(self._to_01(fake_b), self._to_01(real_b))
+        fake, real = self._to_01(fake_b), self._to_01(real_b)
+        self.psnr.update(fake, real)
+        self.ssim.update(fake, real)
 
     def compute(self) -> dict[str, float]:
         return {

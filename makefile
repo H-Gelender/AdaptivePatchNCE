@@ -1,4 +1,4 @@
-.PHONY: preprocess vis train all
+.PHONY: preprocess vis train all test
 
 preprocess:
 	@echo "Preprocessing BCI dataset..."
@@ -12,4 +12,7 @@ train:
 	@echo "Training CycleGAN..."
 	uv run python -m src.training.train
 
-all: preprocess train
+test:
+	@echo "Training CycleGAN with small dataset..."
+	uv run python -m src.training.smoke_test
+all: preprocess test train

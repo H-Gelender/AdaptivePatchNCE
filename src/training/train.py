@@ -1,9 +1,10 @@
 from pathlib import Path
 from types import SimpleNamespace
+
 import torch
 import yaml
 from PIL import Image
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader, Dataset, Subset
 from torchvision import transforms
 from tqdm import tqdm
 
@@ -35,8 +36,6 @@ class BCIDataset(Dataset):
         }
 
 
-import torch
-
 def load_opt(model_cfg_path: Path, train_cfg_path: Path) -> SimpleNamespace:
     with open(model_cfg_path) as f:
         model_cfg = yaml.safe_load(f)
@@ -44,17 +43,35 @@ def load_opt(model_cfg_path: Path, train_cfg_path: Path) -> SimpleNamespace:
         train_cfg = yaml.safe_load(f)
     opt = SimpleNamespace(**model_cfg, **train_cfg)
     if not hasattr(opt, "device"):
-        opt.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    else:
-        opt.device = torch.device(opt.device)
+        opt.device = "cuda" if torch.cuda.is_available() else "cpu"
+    opt.device = torch.device(opt.device)
     return opt
 
 
-def build_dataloaders(opt: SimpleNamespace) -> tuple[DataLoader, DataLoader]:
-    common = dict(batch_size=opt.batch_size, num_workers=opt.num_workers, pin_memory=bool(opt.gpu_ids))
-    train_ds = BCIDataset(Path(opt.data_dir), opt.he_subdir, opt.ihc_subdir, split="train")
-    val_ds = BCIDataset(Path(opt.data_dir), opt.he_subdir, opt.ihc_subdir, split="test")
-    return DataLoader(train_ds, shuffle=True, **common), DataLoader(val_ds, shuffle=False, **common)
+def build_dataloaders(
+    opt: SimpleNamespace, sample_limit: int | None = None
+) -> tuple[DataLoader, DataLoader]:
+    def loader(split: str, shuffle: bool) -> DataLoader:
+        dataset = BCIDataset(Path(opt.data_dir), opt.he_subdir, opt.ihc_subdir, split)
+        if sample_limit is not None:
+            indices = torch.randperm(len(dataset))[:sample_limit].tolist()
+            dataset = Subset(dataset, indices)
+        return DataLoader(
+            dataset, batch_size=opt.batch_size, shuffle=shuffle,
+            num_workers=opt.num_workers, pin_memory=sample_limit is None and bool(opt.gpu_ids),
+        )
+
+    return loader("train", shuffle=True), loader("test", shuffle=False)
+
+
+def get_subset(loader: DataLoader, n_samples: int, shuffle: bool = False) -> DataLoader:
+    indices = torch.randperm(len(loader.dataset))[:n_samples].tolist()
+    return DataLoader(
+        Subset(loader.dataset, indices),
+        batch_size=loader.batch_size,
+        shuffle=shuffle,
+        num_workers=loader.num_workers,
+    )
 
 
 def train_one_epoch(model: CycleGANModel, loader: DataLoader, epoch: int, total_epochs: int) -> dict[str, float]:
@@ -85,8 +102,8 @@ def validate(model: CycleGANModel, loader: DataLoader, metrics: ImageMetrics, sa
     return scores
 
 
-def train(opt: SimpleNamespace) -> None:
-    train_loader, val_loader = build_dataloaders(opt)
+def train(opt: SimpleNamespace, *, sample_limit: int = 1000) -> None:
+    train_loader, val_loader = build_dataloaders(opt, sample_limit)
 
     Path(opt.checkpoints_dir, opt.name).mkdir(parents=True, exist_ok=True)
     model = CycleGANModel(opt)

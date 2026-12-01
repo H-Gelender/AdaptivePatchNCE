@@ -15,14 +15,12 @@ def plot_pairs(
     n = len(he_paths)
     fig, axes = plt.subplots(2, n, figsize=(4 * n, 8), squeeze=False)
 
-    for i, (he_p, ihc_p) in enumerate(zip(he_paths, ihc_paths)):
-        axes[0, i].imshow(Image.open(he_p))
-        axes[0, i].set_title(f"HE: {he_p.name}", fontsize=9)
-        axes[0, i].axis("off")
-
-        axes[1, i].imshow(Image.open(ihc_p))
-        axes[1, i].set_title(f"IHC: {ihc_p.name}", fontsize=9)
-        axes[1, i].axis("off")
+    for column, he_path, ihc_path in zip(axes.T, he_paths, ihc_paths):
+        for ax, label, path in zip(column, ("HE", "IHC"), (he_path, ihc_path)):
+            with Image.open(path) as image:
+                ax.imshow(image)
+            ax.set_title(f"{label}: {path.name}", fontsize=9)
+            ax.axis("off")
 
     if title:
         fig.suptitle(title, fontsize=12)
@@ -48,7 +46,6 @@ def plot_raw_vs_tiles(
     he_raw = he_raw_files[index]
     ihc_raw = paths.raw_dir / paths.ihc_subdir / split / he_raw.name
 
-    # 1. Paire brute
     plot_pairs(
         [he_raw],
         [ihc_raw],
@@ -56,7 +53,6 @@ def plot_raw_vs_tiles(
         save_path=save_dir / f"{he_raw.stem}_raw.png" if save_dir else None,
     )
 
-    # 2. Tuiles correspondantes
     he_tiles = sorted((paths.output_dir / paths.he_subdir / split).glob(f"{he_raw.stem}_tile_*.png"))
     ihc_tiles = [paths.output_dir / paths.ihc_subdir / split / p.name for p in he_tiles]
 
