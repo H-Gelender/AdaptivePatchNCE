@@ -1,0 +1,94 @@
+opt:
+  accelerator: gpu
+  accumulate_gradients: false
+  batch_size: 4
+  beta1: 0.816588795732666
+  blocks:
+    bottleneck:
+      freeze_after_epoch: null
+      loss: edge
+      loss_weight: 0.04253162363790871
+      lr: 0.00012102226878796821
+      period: 1
+      phase: 0
+      requires_grad: true
+    decoder_high_features:
+      freeze_after_epoch: null
+      loss: feature_matching
+      loss_weight: 0.02868113482103008
+      lr: 8.024694991631414e-05
+      period: 1
+      phase: 0
+      requires_grad: true
+    decoder_low_features:
+      freeze_after_epoch: null
+      loss: gradient
+      loss_weight: 0.18484491720988622
+      lr: 0.0003620098043000273
+      period: 1
+      phase: 0
+      requires_grad: true
+    encoder_high_features:
+      freeze_after_epoch: null
+      loss: gradient
+      loss_weight: 0.11103647313054621
+      lr: 7.515314762597625e-05
+      period: 8
+      phase: 5
+      requires_grad: true
+    encoder_low_features:
+      freeze_after_epoch: null
+      loss: gradient
+      loss_weight: 0.017345566642360945
+      lr: 4.683719132250212e-05
+      period: 1
+      phase: 0
+      requires_grad: true
+  checkpoints_dir: checkpoints
+  cka_enabled: true
+  cka_every_n_epochs: 1
+  cka_max_samples: 128
+  cka_pool_size: 4
+  crop_size: 256
+  data_dir: data/processed
+  direction: AtoB
+  distribution_metrics: true
+  epoch_count: 1
+  gan_mode: lsgan
+  global_losses:
+    content_consistency: 1.4928645651768742
+    edge: 0.0
+    gradient: 0.0
+    ssim: 0.6401512363960415
+  he_subdir: HE
+  ihc_subdir: IHC
+  init_gain: 0.02
+  init_type: normal
+  input_nc: 3
+  lambda_A: 8.926449754332525
+  lambda_B: 8.926449754332525
+  lambda_embedding: 0.12810239540398188
+  lambda_identity: 0.0
+  lr: 0.00015485585216439685
+  lr_d: 5.68928439976058e-05
+  lr_policy: linear
+  min_delta: 0.0001
+  n_epochs: 10
+  n_epochs_decay: 0
+  n_layers_D: 3
+  name: bci_cyclegan
+  ndf: 32
+  netD: basic
+  netG: resnet_6blocks
+  ngf: 32
+  no_dropout: true
+  norm: instance
+  num_workers: 4
+  output_nc: 3
+  patience: 15
+  pool_size: 50
+  preprocess: none
+  resume_from: null
+  sample_limit: 1000
+  seed: 42
+  val_fraction: 0.2
