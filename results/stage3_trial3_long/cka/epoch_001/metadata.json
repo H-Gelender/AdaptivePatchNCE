@@ -1,0 +1,9 @@
+{
+  "epoch": 1,
+  "samples": 128,
+  "max_samples": 128,
+  "pool_size": 4,
+  "split": "validation",
+  "direction": "AtoB",
+  "cka": "linear_biased_centered_gram"
+}

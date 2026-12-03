@@ -1,4 +1,4 @@
-.PHONY: preprocess vis train all test
+.PHONY: preprocess vis train all test optuna
 
 preprocess:
 	@echo "Preprocessing BCI dataset..."
@@ -11,6 +11,9 @@ vis:
 train:
 	@echo "Training CycleGAN..."
 	uv run python -m src.training.train
+
+optuna:
+	uv run python -m src.training.optuna_search --stage $(if $(STAGE),$(STAGE),1) $(OPTUNA_ARGS)
 
 test:
 	@echo "Training CycleGAN with small dataset..."

@@ -22,3 +22,22 @@ lambda_identity: 0.0
 
 # Poids de la loss sur les distributions d'embeddings
 lambda_embedding: 1.0
+
+# Pertes locales entre les activations d'une image et de son cycle reconstruit.
+# Les périodes sont exprimées en batches d'entraînement ; phase doit être < period.
+# L'encoder bas niveau privilégie les gradients, les niveaux profonds les distributions,
+# le bottleneck la correspondance des features et la sortie les contours.
+blocks:
+  encoder_low_features:  {loss: none, loss_weight: 0.1, period: 4, phase: 2}
+  encoder_high_features: {loss: embedding_distribution, loss_weight: 0.3, period: 2, phase: 1}
+  bottleneck:            {loss: feature_matching, loss_weight: 0.5, period: 1, phase: 0}
+  decoder_high_features: {loss: embedding_distribution, loss_weight: 0.3, period: 2, phase: 1}
+  decoder_low_features:  {loss: none, loss_weight: 0.1, period: 4, phase: 2}
+
+# Pertes additionnelles sur les reconstructions du cycle dans l'espace image.
+# La cohérence L1 du cycle est déjà active via lambda_A et lambda_B.
+global_losses:
+  content_consistency: 0.8
+  ssim: 0.8
+  gradient: 0.0
+  edge: 0.0

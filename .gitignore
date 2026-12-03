@@ -3,6 +3,8 @@ __pycache__/
 *.py[codz]
 *$py.class
 *.ckpt 
+/.python313/
+/.venv311-backup/
 # C extensions
 *.so
 *.pth

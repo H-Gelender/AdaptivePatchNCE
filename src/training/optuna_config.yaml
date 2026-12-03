@@ -1,0 +1,36 @@
+study_name: cyclegan_blocks
+sampler_seed: 42
+max_epochs: 10
+eval_every_epochs: 2
+validation_samples: 128  # sous-ensemble fixe ; au moins 2 images pour le FID
+patience: null
+pruner: {type: median, n_warmup_steps: 4}
+objective:
+  metric: fid
+  constraint: {ssim_min: 0.0}  # ajuster après mesure de la baseline : SSIM - 0.02
+  report: [ssim, psnr]
+
+stage_1_global:
+  n_trials: 30
+  lr_g: [5.0e-5, 5.0e-4]
+  lr_d: [5.0e-5, 5.0e-4]
+  beta1: [0.5, 0.9]
+  lambda_cycle: [5, 15]
+  lambda_embedding: [0.1, 3.0]
+  ssim: [0.05, 1.0]
+  content_consistency: [0.1, 1.5]
+stage_2_schedule:
+  n_trials: 40
+  periods: [1, 2, 4, 8]
+  phase_raw: [0, 7]
+  lr_mult: [0.25, 4.0]
+  accumulate_gradients: [true, false]
+stage_3_local_losses:
+  n_trials: 40
+  losses: [none, feature_matching, embedding_distribution, gradient, edge]
+  loss_weight: [0.01, 1.0]
+stage_4_freeze:
+  n_trials: 20
+  freeze_after_epoch: [null, 3, 6]
+
+cka_enabled: false
