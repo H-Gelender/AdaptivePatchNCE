@@ -1,0 +1,38 @@
+# Med-NCA architecture adapted to IHC reconstruction, not segmentation.
+architecture: med_nca
+data_dir: data/processed
+ihc_subdir: IHC
+batch_size: 1
+num_workers: 0
+crop_size: 256
+sample_limit: null
+val_fraction: 0.2
+# Validate every 250 optimizer updates, on 20 fixed tiles in all modes.
+val_check_interval: 250
+val_sample_limit: 20
+log_every_n_steps: 1
+seed: 42
+corruptions: [identity]
+canny:
+  low_threshold: 20
+  high_threshold: 40
+  edge_strength: 0.25
+channels: 32
+hidden: 128
+fire_rate: 0.5
+scale_factor: 4
+patch_size: 64
+steps_min: 64
+steps_max: 64
+val_steps: 64
+lr: 0.0016
+lr_gamma: 0.9999
+loss_mode: rgb_l1
+lab_lightness_weight: 1.0
+lab_chroma_weight: 2.0
+lambda_ssim: 0.0
+epochs: 50
+steps_per_epoch: 500  # Set to 1000 for longer epochs.
+max_steps: -1  # No global step limit; training stops after epochs.
+accelerator: auto
+precision: 32-true

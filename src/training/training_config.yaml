@@ -4,6 +4,7 @@ he_subdir: HE
 ihc_subdir: IHC
 batch_size: 4
 num_workers: 4
+crop_size: 256  # crop aléatoire apparié pendant l'entraînement ; null pour désactiver
 sample_limit: 1000  # null pour utiliser toutes les tuiles
 val_fraction: 0.2
 seed: 42
@@ -18,6 +19,12 @@ beta1: 0.5
 lr_policy: linear
 patience: 15
 min_delta: 0.0001
+
+# CKA pendant la validation : matrice entre les blocs des deux générateurs
+cka_enabled: true
+cka_every_n_epochs: 1
+cka_max_samples: 128
+cka_pool_size: 4
 
 # Checkpoints Lightning complets
 name: bci_cyclegan

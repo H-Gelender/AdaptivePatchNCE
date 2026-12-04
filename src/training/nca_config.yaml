@@ -1,0 +1,30 @@
+# IHC-only restoration: one randomly selected corruption per training sample.
+data_dir: data/processed
+ihc_subdir: IHC
+batch_size: 1
+num_workers: 0
+crop_size: 256
+sample_limit: null
+val_fraction: 0.2
+# Validate every 250 optimizer updates, on 20 fixed tiles in all modes.
+val_check_interval: 250
+val_sample_limit: 20
+log_every_n_steps: 1
+seed: 42
+corruptions: [identity, color, noise, mask, canny]
+# "canny" preserves grayscale intensities; "canny_edges" is the binary ablation.
+canny:
+  low_threshold: 20
+  high_threshold: 40
+  edge_strength: 0.25
+channels: 12
+hidden: 64
+fire_rate: 0.5
+steps_min: 6
+steps_max: 8
+val_steps: 8
+lr: 0.0002
+lambda_ssim: 0.1
+epochs: 50
+accelerator: auto
+precision: 32-true

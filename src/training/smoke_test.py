@@ -1,10 +1,12 @@
-from pathlib import Path
+"""Compatibility alias for the reorganized module."""
 
-from src.training.train import load_opt, train
+from importlib import import_module
+import runpy
+import sys
 
+_MODULE = "src.training.cyclegan.smoke_test"
 
 if __name__ == "__main__":
-    opt = load_opt(Path("src/model/model_config.yaml"), Path("src/training/training_config.yaml"))
-    opt.num_workers = 0
-    train(opt, sample_limit=opt.batch_size, fast_dev_run=True)
-    print("OK - Smoke test complet (train + validation) réussi sur un batch réel.")
+    runpy.run_module(_MODULE, run_name="__main__")
+else:
+    sys.modules[__name__] = import_module(_MODULE)

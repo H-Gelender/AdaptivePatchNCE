@@ -1,22 +1,12 @@
-import torch
-from torch import nn
-from torchmetrics.image import PeakSignalNoiseRatio, StructuralSimilarityIndexMeasure
+"""Compatibility alias for the reorganized module."""
 
+from importlib import import_module
+import runpy
+import sys
 
-class ImageMetrics(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.psnr = PeakSignalNoiseRatio(data_range=1.0)
-        self.ssim = StructuralSimilarityIndexMeasure(data_range=1.0)
+_MODULE = "src.training.cyclegan.metrics"
 
-    def update(self, generated, target):
-        generated, target = (((x.detach() + 1) / 2).clamp(0, 1) for x in (generated, target))
-        self.psnr.update(generated, target)
-        self.ssim.update(generated, target)
-
-    def compute(self):
-        return {"psnr": self.psnr.compute(), "ssim": self.ssim.compute()}
-
-    def reset(self):
-        self.psnr.reset()
-        self.ssim.reset()
+if __name__ == "__main__":
+    runpy.run_module(_MODULE, run_name="__main__")
+else:
+    sys.modules[__name__] = import_module(_MODULE)
