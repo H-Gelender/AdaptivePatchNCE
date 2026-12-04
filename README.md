@@ -50,7 +50,19 @@ src/
 doc/                   Décisions et illustrations sélectionnées
 ```
 
-Les modules historiques à la racine de `src/model/` et `src/training/` servent de points d'entrée et de compatibilité. Les configurations YAML sous `src/training/` règlent les chemins, la durée et les paramètres des essais. Adapter les chemins des données à son environnement avant toute exécution. Le nombre de steps par époque se règle dans la configuration NCA ; les sorties et les checkpoints sont enregistrés localement.
+Les configurations YAML sous `src/training/` règlent les chemins, la durée et les paramètres des essais. Adapter les chemins des données à son environnement avant toute exécution. Le nombre de steps par époque se règle dans la configuration NCA ; les sorties et les checkpoints sont enregistrés localement.
+
+Depuis la racine du projet, les points d'entrée correspondant aux expériences sont :
+
+```bash
+# Reconstruction IHC : identité ou altération selon la configuration
+uv run python -m src.training.nca.train_nca --config src/training/med_nca_config.yaml
+
+# Traduction H&E vers IHC : cycle, PatchNCE ou variantes GRU
+uv run python -m src.training.nca_translation.train_nca_cycle --config src/training/nca_cycle_config.yaml
+```
+
+Les fichiers `nca_patchnce_config.yaml`, `nca_gru_patchnce_config.yaml`, `nca_gru_hybrid_config.yaml` et `nca_gru_stepemb_config.yaml` sélectionnent les variantes de traduction documentées ci-dessus. Les quatre configurations du dossier `experiments/` correspondent aux essais contrôlés de l'ADR 008. Ces commandes lancent un entraînement ; elles ne sont pas nécessaires pour lire les résultats.
 
 Les fichiers de dépendances et le `Makefile` à la racine décrivent l'installation et les commandes disponibles. Les jeux de données, fichiers de journal et sorties volumineuses ne font pas partie des résultats versionnés de ces expériences.
 
